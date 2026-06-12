@@ -301,5 +301,99 @@ Vui lòng nhấp vào ô trống phía dưới ở Tab 'Bảo vệ > Chữ ký s
       stamps: [],
       signatures: []
     }
+  },
+  {
+    id: "ban-thao-dieu-chinh",
+    fileTitle: "Bản thảo Sửa đổi - Báo cáo Q1/2026.pdf",
+    fileSize: "1.4 MB",
+    dateModified: "12/06/2026 10:45 AM",
+    isStarred: false,
+    pagesCount: 4,
+    category: "recent",
+    pages: [
+      {
+        pageNumber: 1,
+        title: "Trang 1: Tóm tắt Điều hành (Executive Summary)",
+        content: `CÁNH CHIM VIỆT CORPORATION - BÁO CÁO TÀI CHÍNH QUÝ 1 NĂM 2026
+
+Báo cáo này tóm tắt kết quả hoạt động kinh doanh và tình hình tài chính của Tập đoàn Cánh Chim Việt cho giai đoạn kết thúc vào ngày 31 tháng 03 năm 2026.
+
+1. TỔNG QUAN HOẠT ĐỘNG:
+Quý 1 năm 2026 ghi nhận mức tăng trưởng vượt bậc của tất cả các mảng dịch vụ vận chuyển và du lịch của tập đoàn. Tổng doanh thu thuần đạt mức kỷ lục mới nhờ sự phục hồi mạnh mẽ của thị trường du lịch quốc tế và tối ưu hóa hạ tầng vận chuyển hàng không.
+
+2. CÁC ĐIỂM SÁNG CHÍNH:
+- Doanh thu thuần đạt 1,295 tỷ VNĐ, tăng 19.2% so với cùng kỳ năm ngoái (Q1/2025). [Đã điều chỉnh hiệu chuẩn]
+- Lợi nhuận gộp đạt 384 tỷ VNĐ, biên lợi nhuận gộp duy trì ổn định ở mức 30.0%.
+- Lợi nhuận sau thuế của công ty mẹ đạt 145 tỷ VNĐ, vượt 12% so với chỉ tiêu kế hoạch quý.
+- Số lượng hành khách phục vụ tăng 22%, đạt hơn 1.8 triệu lượt khách toàn mạng bay.`
+      },
+      {
+        pageNumber: 2,
+        title: "Trang 2: Doanh thu theo Phân khúc Kinh doanh",
+        content: `PHÂN TÍCH DOANH THU THEO CÁC MẢNG DỊCH VỤ
+
+Doanh thu hoạt động của Cánh Chim Việt được chia thành 4 phân khúc chiến lược chính: Vận chuyển hàng không, Du lịch lữ hành, Đại lý vé & Dịch vụ mặt đất, và Logistics/Chuyển phát nhanh.
+
+Bảng số liệu doanh thu phân khúc (Đơn vị tính: Tỷ VNĐ):`,
+        tableData: {
+          headers: ["Phân khúc dịch vụ", "Doanh thu Q1/2025", "Doanh thu Q1/2026", "Tỷ lệ tăng trưởng"],
+          rows: [
+            ["Vận chuyển khách", "540", "650", "+20.3%"],
+            ["Du lịch & Lữ hành", "310", "380", "+22.5%"],
+            ["Đại lý & Phụ trợ", "120", "110", "-8.3%"],
+            ["Vận tải Logistics", "130", "150", "+15.4%"],
+            ["Tổng cộng", "1,100", "1,290", "+17.2%"]
+          ]
+        },
+        hasChart: true,
+        chartType: "revenue"
+      },
+      {
+        pageNumber: 3,
+        title: "Trang 3: Cơ cấu Chi phí Hoạt động",
+        content: `PHÂN TÍCH CHI PHÍ HOẠT ĐỘNG & BIẾN ĐỘNG GIÁ NHIÊN LIỆU
+
+Trong quý 1/2026, mặc dù đối mặt với biến động giá xăng dầu thế giới, tập đoàn đã áp dụng xuất sắc các công cụ phòng vệ giá xăng dầu (fuel hedging), giúp giảm bớt rủi ro đáng kể.
+
+Biểu đồ cơ cấu chi phí hoạt động giúp ban lãnh đạo đưa ra các chiến lược tiết giảm chi phí sản xuất trong các quý tiếp theo.
+
+Bảng cơ cấu chi phí chi tiết (Đơn vị tính: Tỷ VNĐ):`,
+        tableData: {
+          headers: ["Hạng mục chi phí", "Số tiền (Tỷ VNĐ)", "Tỷ trọng (%)", "Xu hướng"],
+          rows: [
+            ["Nhiên liệu (Jet A1)", "325", "36.2%", "Tăng nhẹ"],
+            ["Lương & Phụ cấp nhân sự", "220", "24.6%", "Ổn định"],
+            ["Khấu hao thiết bị & Thuê tàu bay", "150", "16.7%", "Không đổi"],
+            ["Chi phí quản lý & Bán hàng", "120", "13.4%", "Giảm 3%"],
+            ["Chi phí cầu cảng & Dịch vụ mặt đất", "86", "9.6%", "Tăng theo tần suất"],
+            ["Tổng chi phí hoạt động", "901", "100%", "Hiệu quả kiểm soát"]
+          ]
+        },
+        hasChart: true,
+        chartType: "expenses"
+      },
+      {
+        pageNumber: 4,
+        title: "Trang 4: Bảng cân đối rút gọn & Khuyến nghị Ban chỉ đạo",
+        content: `BẢNG CÂN ĐỐI KẾ TOÁN RÚT GỌN (Đến ngày 31/03/2026)
+
+- Tài sản ngắn hạn: 2,450 tỷ VNĐ (Tiền và tương đương tiền chiếm 780 tỷ VNĐ).
+- Tài sản dài hạn: 4,120 tỷ VNĐ (Đoàn bay và phương tiện vận tải hoạt động ổn định).
+- Tổng tài sản đầu tư: 6,570 tỷ VNĐ.
+- Nợ phải trả: 3,420 tỷ VNĐ (Tỷ lệ Nợ/Vốn chủ sở hữu duy trì ở ngưỡng an toàn 1.08 lần).
+- Vốn chủ sở hữu: 3,150 tỷ VNĐ (Lợi nhuận giữ lại đạt 480 tỷ VNĐ).
+
+KHUYẾN NGHỊ VÀ HOẠCH ĐỊNH TIẾP THEO:
+1. Tiếp tục đẩy mạnh số hóa quy trình bán trực tuyến để giảm chi hoa hồng đại lý xuống dưới 5%.
+2. Đàm phán gia hạn hợp đồng thuê tàu bay thế hệ mới tiết kiệm nhiên liệu Airbus A321neo.`
+      }
+    ],
+    annotations: {
+      comments: [],
+      highlights: [],
+      drawings: [],
+      stamps: [],
+      signatures: []
+    }
   }
 ];

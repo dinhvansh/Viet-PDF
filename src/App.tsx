@@ -6,18 +6,21 @@ import RibbonToolbar, { RibbonTab, ToolType } from './components/RibbonToolbar';
 import NavigationSidebar from './components/NavigationSidebar';
 import PDFCanvas from './components/PDFCanvas';
 import AIChatSidebar from './components/AIChatSidebar';
+import SignatureConfigModal from './components/SignatureConfigModal';
 import { 
   X, Plus, Home, Sparkles, CheckCircle2, ChevronRight, Download, 
-  RefreshCw, FileText
+  RefreshCw, FileText, Keyboard, HelpCircle,
+  Cpu, Key, Terminal, Code, AlertTriangle, ShieldCheck, GitCompare
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
+import DocumentComparer from './components/DocumentComparer';
 
 export default function App() {
   // Master document state
   const [docs, setDocs] = useState<PDFDoc[]>(initialDocs);
 
-  // View state: 'home' for start launcher, 'viewer' for tabular workspace
-  const [currentView, setCurrentView] = useState<'home' | 'viewer'>('home');
+  // View state: 'home' for start launcher, 'viewer' for tabular workspace, 'compare' for side-by-side diff
+  const [currentView, setCurrentView] = useState<'home' | 'viewer' | 'compare'>('home');
 
   // Multi-tab layout states
   const [openTabIds, setOpenTabIds] = useState<string[]>([]);
@@ -49,8 +52,204 @@ export default function App() {
     resultText?: string;
   } | null>(null);
 
+  // Watermark configuration states
+  const [showWatermarkModal, setShowWatermarkModal] = useState<boolean>(false);
+  const [watermarkText, setWatermarkText] = useState<string>('BẢN QUYỀN VIỆT PDF');
+  const [watermarkColor, setWatermarkColor] = useState<string>('#cbd5e1'); // default slate-300
+  const [watermarkOpacity, setWatermarkOpacity] = useState<number>(0.2);
+  const [watermarkRotation, setWatermarkRotation] = useState<number>(-30);
+  const [watermarkFontSize, setWatermarkFontSize] = useState<number>(45);
+
+  // Keyboard Shortcuts Modal State
+  const [showShortcutsModal, setShowShortcutsModal] = useState<boolean>(false);
+
+  // Custom Electronic Signature states
+  const [showSignatureConfigModal, setShowSignatureConfigModal] = useState<boolean>(false);
+  const [sigConfigType, setSigConfigType] = useState<'draw' | 'type'>('type');
+  const [sigConfigName, setSigConfigName] = useState<string>('Nguyễn Quốc Quyết');
+  const [sigConfigInfo, setSigConfigInfo] = useState<string>('Chức vụ: CEO / Email: vanqn95@gmail.com');
+  const [sigConfigColor, setSigConfigColor] = useState<string>('#1d4ed8'); // Classic Signature Blue
+  const [sigConfigFontStyle, setSigConfigFontStyle] = useState<string>('font-signature-elegant');
+  const [sigConfigDrawnPath, setSigConfigDrawnPath] = useState<string>(''); // Storage for drawn signature base64 dataUrl
+
+  // USB Token CA Signing States
+  const [showUsbModal, setShowUsbModal] = useState<boolean>(false);
+  const [usbModalTab, setUsbModalTab] = useState<'sign' | 'agent-code'>('sign');
+  const [usbAgentConnected, setUsbAgentConnected] = useState<'connected' | 'disconnected' | 'connecting'>('disconnected');
+  const [usbTokenInserted, setUsbTokenInserted] = useState<boolean>(false);
+  const [usbTokenIssuer, setUsbTokenIssuer] = useState<string>('VNPT-CA');
+  const [usbPinCode, setUsbPinCode] = useState<string>('');
+  const [usbPinValid, setUsbPinValid] = useState<boolean | null>(null);
+  const [usbStep, setUsbStep] = useState<'agent' | 'select' | 'pin' | 'ready' | 'placed'>('agent');
+  const [usbLogs, setUsbLogs] = useState<string[]>([]);
+  const [selectedCertIndex, setSelectedCertIndex] = useState<number>(0);
+
+  // Pre-configured virtual USB CA certificates
+  const virtualCerts = [
+    {
+      subject: "CÔNG TY TNHH CÔNG NGHỆ & ĐẦU TƯ VIỆT PDF",
+      taxCode: "MST: 0102030405",
+      organization: "Viet PDF Tech Co., Ltd",
+      issuer: "VNPT-CA G2 - BAN BẢN QUYỀN SỐ",
+      serial: "VNPT-53CC8F2A8009EEFF",
+      validFrom: "12/06/2025",
+      validTo: "12/06/2028",
+      keyAlgorithm: "RSA 2048-bit (SHA256)"
+    },
+    {
+      subject: "NGUYỄN VĂN AN (GIÁM ĐỐC ĐIỀU HÀNH)",
+      taxCode: "CCCD: 001095012345",
+      organization: "Cá nhân - Việt PDF",
+      issuer: "VIETTEL-CA G3",
+      serial: "VIETTEL-CCAFE882B10023DA",
+      validFrom: "01/01/2026",
+      validTo: "01/01/2029",
+      keyAlgorithm: "RSA 2048-bit (SHA256)"
+    },
+    {
+      subject: "ĐỖ THỊ MAI (TRƯỞNG PHÒNG KẾ TOÁN)",
+      taxCode: "MST: 0102030405-001",
+      organization: "Viet PDF Tech Co., Ltd",
+      issuer: "FPT-CA G4",
+      serial: "FPT-88339AA2244BBEECC",
+      validFrom: "15/03/2026",
+      validTo: "15/03/2029",
+      keyAlgorithm: "RSA 2048-bit (SHA256)"
+    }
+  ];
+
   // Find active doc object
   const activeDoc = docs.find(d => d.id === activeTabId) || null;
+
+  // Global Keyboard Shortcuts Event Handler
+  React.useEffect(() => {
+    const handleGlobalKeyDown = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement;
+      if (
+        target?.tagName === 'INPUT' || 
+        target?.tagName === 'TEXTAREA' || 
+        target?.isContentEditable
+      ) {
+        if (e.key === 'Escape') {
+          target.blur();
+        }
+        return;
+      }
+
+      // Toggle Shortcuts help: F1 or Ctrl + /
+      if (e.key === 'F1' || (e.ctrlKey && e.key === '/')) {
+        e.preventDefault();
+        setShowShortcutsModal(prev => !prev);
+        return;
+      }
+
+      // Escape to close modals
+      if (e.key === 'Escape') {
+        if (showShortcutsModal) {
+          setShowShortcutsModal(false);
+          return;
+        }
+        if (showWatermarkModal) {
+          setShowWatermarkModal(false);
+          return;
+        }
+      }
+
+      // Direct actions
+      // Alt + H to go Home
+      if (e.altKey && e.key.toLowerCase() === 'h') {
+        e.preventDefault();
+        setCurrentView('home');
+        return;
+      }
+
+      if (currentView === 'viewer' && activeTabId) {
+        // Zoom Controls: Ctrl + "=" and Ctrl + "-"
+        if (e.ctrlKey && (e.key === '=' || e.key === '+')) {
+          e.preventDefault();
+          setZoomLevel(prev => Math.min(200, prev + 25));
+          return;
+        }
+        if (e.ctrlKey && e.key === '-') {
+          e.preventDefault();
+          setZoomLevel(prev => Math.max(50, prev - 25));
+          return;
+        }
+        if (e.ctrlKey && e.key === '0') {
+          e.preventDefault();
+          setZoomLevel(100);
+          return;
+        }
+
+        // Arrow Key Pages (prev & next page)
+        if (e.key === 'ArrowRight' || e.key === 'PageDown') {
+          e.preventDefault();
+          if (activeDoc && currentPageIndex < activeDoc.pagesCount - 1) {
+            setCurrentPageIndex(prev => prev + 1);
+          }
+          return;
+        }
+        if (e.key === 'ArrowLeft' || e.key === 'PageUp') {
+          e.preventDefault();
+          if (currentPageIndex > 0) {
+            setCurrentPageIndex(prev => prev - 1);
+          }
+          return;
+        }
+
+        // Ctrl + S to Save/Export PDF
+        if (e.ctrlKey && e.key.toLowerCase() === 's') {
+          e.preventDefault();
+          handleConvertDoc('PDF');
+          return;
+        }
+
+        // Ctrl + D to Favorite/Star PDF
+        if (e.ctrlKey && e.key.toLowerCase() === 'd') {
+          e.preventDefault();
+          handleStarDoc(activeTabId);
+          return;
+        }
+
+        // Ctrl + R to Rotate document
+        if (e.ctrlKey && e.key.toLowerCase() === 'r') {
+          e.preventDefault();
+          handleRotatePages();
+          return;
+        }
+
+        // Ctrl + K key to Toggle Gemini AI
+        if (e.ctrlKey && e.key.toLowerCase() === 'k') {
+          e.preventDefault();
+          setAiSidebarOpen(prev => !prev);
+          return;
+        }
+
+        // Ctrl + W or Alt + W to Open Watermark Setup Modal
+        if ((e.ctrlKey && e.key.toLowerCase() === 'w') || (e.altKey && e.key.toLowerCase() === 'w')) {
+          e.preventDefault();
+          setShowWatermarkModal(true);
+          return;
+        }
+
+        // Alt + [1 to 5] to Switch tabs
+        if (e.altKey && ['1', '2', '3', '4', '5'].includes(e.key)) {
+          e.preventDefault();
+          const tabs: RibbonTab[] = ['home', 'comment', 'protect', 'convert', 'edit'];
+          const idx = parseInt(e.key) - 1;
+          if (tabs[idx]) {
+            setActiveRibbonTab(tabs[idx]);
+          }
+          return;
+        }
+      }
+    };
+
+    window.addEventListener('keydown', handleGlobalKeyDown);
+    return () => {
+      window.removeEventListener('keydown', handleGlobalKeyDown);
+    };
+  }, [currentView, activeTabId, showShortcutsModal, showWatermarkModal, currentPageIndex, activeDoc]);
 
   // Handler: When clicking on quick stars or card stars
   const handleStarDoc = (docId: string) => {
@@ -264,6 +463,165 @@ export default function App() {
     );
   };
 
+  // Watermark Apply & Remove Handlers
+  const handleApplyWatermark = (text: string, color: string, opacity: number, rotation: number, fontSize: number) => {
+    if (!activeTabId) return;
+    setDocs(prevDocs => 
+      prevDocs.map(d => {
+        if (d.id !== activeTabId) return d;
+        return {
+          ...d,
+          watermark: {
+            text,
+            color,
+            opacity,
+            rotation,
+            fontSize
+          },
+          dateModified: new Date().toLocaleDateString('vi-VN') + " " + new Date().toLocaleTimeString('vi-VN')
+        };
+      })
+    );
+  };
+
+  const handleRemoveWatermark = () => {
+    if (!activeTabId) return;
+    setDocs(prevDocs => 
+      prevDocs.map(d => {
+        if (d.id !== activeTabId) return d;
+        const copy = { ...d };
+        delete copy.watermark;
+        return {
+          ...copy,
+          dateModified: new Date().toLocaleDateString('vi-VN') + " " + new Date().toLocaleTimeString('vi-VN')
+        };
+      })
+    );
+  };
+
+  // Helper to add USB PKCS#11 log
+  const addUsbLog = (msg: string) => {
+    const timestamp = new Date().toLocaleTimeString('vi-VN');
+    setUsbLogs(prev => [`[${timestamp}] ${msg}`, ...prev]);
+  };
+
+  // Connected to Desktop digital certificate PKCS11 Agent
+  const handleConnectUsbAgent = () => {
+    setUsbAgentConnected('connecting');
+    setUsbLogs([]);
+    addUsbLog("Bắt đầu khởi động yêu cầu kết nối localhost Desktop Agent...");
+    addUsbLog("Kiểm tra WebSocket Server tại ws://127.0.0.1:23456...");
+
+    // Try live local agent first!
+    const ws = new WebSocket("ws://127.0.0.1:23456");
+    let hasConnected = false;
+
+    ws.onopen = () => {
+      hasConnected = true;
+      setUsbAgentConnected('connected');
+      setUsbTokenInserted(true);
+      setUsbStep('select');
+      addUsbLog("KẾT NỐI THÀNH CÔNG: Đã phát hiện Việt PDF Desktop Agent đang chạy trực tiếp trên máy tính của bạn!");
+      addUsbLog("Trạng thái: Đang lắng nghe luồng USB cryptoprovider...");
+      addUsbLog("Danh mục chứng thư: PKCS#11 DLL loaded.");
+    };
+
+    ws.onerror = () => {
+      if (!hasConnected) {
+        addUsbLog("Cổng ws://127.0.0.1:23456 không phản hồi thiết lập.");
+        addUsbLog("Chuyển hướng tự động về CHẾ ĐỘ GIẢ LẬP USB TOKEN (VẬT LÝ VIRTUAL PKI)...");
+        
+        setTimeout(() => {
+          setUsbAgentConnected('connected');
+          setUsbTokenInserted(true);
+          setUsbStep('select');
+          addUsbLog("Đã nạp thư viện Giả lập PKCS#11 Engine v2.4.");
+          addUsbLog("Trạng thái: Có USB Token cắm ở Khe cắm số 1 (Slot ID: 0).");
+          addUsbLog("Nhà cung cấp chứng thư số: VNPT-CA / Viettel-CA / FPT-CA.");
+          addUsbLog(`Truy vấn tìm thấy ${virtualCerts.length} chứng thư số trong USB.`);
+        }, 1200);
+      }
+    };
+  };
+
+  // Verify PIN
+  const handleVerifyUsbPin = () => {
+    if (usbPinCode === '12345678') {
+      setUsbPinValid(true);
+      addUsbLog("Mã PIN chính xác! Đang liên kết cặp Khóa Bí Mật RSA (CryptoKeyProvider)...");
+      addUsbLog("Xác thực thành công. Vui lòng bấm đóng dấu trực tiếp lên Hợp đồng.");
+      setUsbStep('ready');
+      alert("Đăng nhập USB Token CA thành công! Bước tiếp: Chọn vị trí để ký.");
+    } else {
+      setUsbPinValid(false);
+      addUsbLog("LỖI LOẠI TRỪ: Mã PIN không đúng. Vui lòng thử lại. (Sử dụng mã PIN mặc định giả lập là: 12345678)");
+    }
+  };
+
+  const handleUnplugUsbToken = () => {
+    setUsbTokenInserted(false);
+    setUsbPinCode('');
+    setUsbPinValid(null);
+    setUsbStep('agent');
+    setUsbAgentConnected('disconnected');
+    setUsbLogs([]);
+    addUsbLog("Đã rút thiết bị USB CA Token và đóng kênh kết nối.");
+  };
+
+  // Triggers placement state of USB sign tool
+  const triggerPlacementOfUsbTokenSign = () => {
+    if (!activeTabId) return;
+    setUsbStep('placed');
+    setActiveTool('signature');
+    setShowUsbModal(false);
+    addUsbLog("Chế độ nhấp thả chữ ký USB CA đã kích hoạt. Nhấp chuột vào bất cứ điểm nào trên PDF.");
+    alert("Đã khóa khuôn chữ ký CA! Hãy nhấp bất cứ vị trí nào trên trang hợp đồng PDF của bạn để đóng dấu chìm chữ ký số chính văn.");
+  };
+
+  // Perform signing place
+  const handleApplyUsbSignature = (pageX: number, pageY: number, pageIndex: number) => {
+    if (!activeTabId) return;
+    const cert = virtualCerts[selectedCertIndex];
+    
+    const newSig = {
+      id: "sig-" + Date.now(),
+      pageIndex,
+      signerName: cert.subject,
+      signerEmail: cert.taxCode,
+      date: new Date().toLocaleString('vi-VN'),
+      x: pageX,
+      y: pageY,
+      isUsbToken: true,
+      usbTokenDetails: {
+        certSubject: cert.subject,
+        serialNumber: cert.serial,
+        issuer: cert.issuer,
+        signingTime: new Date().toLocaleString('vi-VN'),
+        organization: cert.organization
+      }
+    };
+
+    setDocs(prevDocs => 
+      prevDocs.map(d => {
+        if (d.id !== activeTabId) return d;
+        return {
+          ...d,
+          annotations: {
+            ...d.annotations,
+            signatures: [...d.annotations.signatures, newSig]
+          },
+          dateModified: new Date().toLocaleDateString('vi-VN') + " " + new Date().toLocaleTimeString('vi-VN')
+        };
+      })
+    );
+    
+    // Clear and restore state
+    setUsbStep('agent');
+    setUsbPinCode('');
+    setUsbPinValid(null);
+    addUsbLog("Đóng dấu chứng thư thành công.");
+  };
+
   // Handler: Rotate current page
   const handleRotatePages = () => {
     setRotationAngle(prev => (prev + 90) % 360);
@@ -392,6 +750,52 @@ export default function App() {
   const handleAddSignature = (pageIndex: number, signature: Signature) => {
     if (!activeTabId) return;
 
+    if (usbStep === 'placed') {
+      const cert = virtualCerts[selectedCertIndex];
+      const usbSig: Signature = {
+        ...signature,
+        signerName: cert.subject,
+        isUsbToken: true,
+        usbTokenDetails: {
+          certSubject: cert.subject,
+          serialNumber: cert.serial,
+          issuer: cert.issuer,
+          signingTime: new Date().toLocaleString('vi-VN'),
+          organization: cert.organization
+        }
+      };
+
+      setDocs(prevDocs => 
+        prevDocs.map(d => {
+          if (d.id !== activeTabId) return d;
+          return {
+            ...d,
+            annotations: {
+              ...d.annotations,
+              signatures: [...d.annotations.signatures, usbSig]
+            },
+            dateModified: new Date().toLocaleDateString('vi-VN') + " " + new Date().toLocaleTimeString('vi-VN')
+          };
+        })
+      );
+
+      setUsbStep('agent');
+      setUsbPinCode('');
+      setUsbPinValid(null);
+      setActiveTool('hand');
+      alert(`Khóa mật mã thành công! Đã ký số CA chính văn lên trang tài liệu với danh nghĩa "${cert.subject}".`);
+      return;
+    }
+
+    const customSig: Signature = {
+      ...signature,
+      signerName: sigConfigName,
+      signerEmail: sigConfigInfo,
+      color: sigConfigColor,
+      fontStyle: sigConfigFontStyle,
+      svgPath: sigConfigType === 'draw' && sigConfigDrawnPath ? sigConfigDrawnPath : undefined,
+    };
+
     setDocs(prevDocs => 
       prevDocs.map(d => {
         if (d.id !== activeTabId) return d;
@@ -399,7 +803,7 @@ export default function App() {
           ...d,
           annotations: {
             ...d.annotations,
-            signatures: [...d.annotations.signatures, signature]
+            signatures: [...d.annotations.signatures, customSig]
           }
         };
       })
@@ -437,6 +841,90 @@ export default function App() {
     );
   };
 
+  const handleUpdateSignaturePosition = (pageIndex: number, sigId: string, x: number, y: number) => {
+    if (!activeTabId) return;
+    setDocs(prevDocs =>
+      prevDocs.map(d => {
+        if (d.id !== activeTabId) return d;
+        return {
+          ...d,
+          annotations: {
+            ...d.annotations,
+            signatures: d.annotations.signatures.map(s => {
+              if (s.id === sigId) {
+                return { ...s, x, y };
+              }
+              return s;
+            })
+          }
+        };
+      })
+    );
+  };
+
+  const handleUpdateStampPosition = (pageIndex: number, stampId: string, x: number, y: number) => {
+    if (!activeTabId) return;
+    setDocs(prevDocs =>
+      prevDocs.map(d => {
+        if (d.id !== activeTabId) return d;
+        return {
+          ...d,
+          annotations: {
+            ...d.annotations,
+            stamps: d.annotations.stamps.map(s => {
+              if (s.id === stampId) {
+                return { ...s, x, y };
+              }
+              return s;
+            })
+          }
+        };
+      })
+    );
+  };
+
+  const handleUpdatePageParagraph = (pageIndex: number, paragraphIndex: number, newText: string) => {
+    if (!activeTabId) return;
+    setDocs(prevDocs =>
+      prevDocs.map(d => {
+        if (d.id !== activeTabId) return d;
+        const updatedPages = d.pages.map((page, idx) => {
+          if (idx !== pageIndex) return page;
+          const paragraphs = page.content.split('\n\n');
+          paragraphs[paragraphIndex] = newText;
+          return {
+            ...page,
+            content: paragraphs.join('\n\n')
+          };
+        });
+        return {
+          ...d,
+          pages: updatedPages
+        };
+      })
+    );
+  };
+
+  const handleUpdatePageTitle = (pageIndex: number, newTitle: string) => {
+    if (!activeTabId) return;
+    setDocs(prevDocs =>
+      prevDocs.map(d => {
+        if (d.id !== activeTabId) return d;
+        const updatedPages = d.pages.map((page, idx) => {
+          if (idx !== pageIndex) return page;
+          return {
+            ...page,
+            title: newTitle
+          };
+        });
+        return {
+          ...d,
+          pages: updatedPages
+        };
+      })
+    );
+  };
+
   return (
     <div className="h-screen w-screen overflow-hidden flex flex-col bg-slate-100 select-none font-sans">
       
@@ -458,6 +946,25 @@ export default function App() {
               onCreateNewDoc={handleCreateNewDoc}
               onMergeDocs={handleMergeDocs}
               onCompressDoc={handleCompressDoc}
+              onCompareDocs={() => setCurrentView('compare')}
+            />
+          </motion.div>
+        ) : currentView === 'compare' ? (
+          /* SIDE-BY-SIDE DOCUMENT COMPARER VIEWPORT */
+          <motion.div
+            key="document-comparer"
+            initial={{ opacity: 0, scale: 0.98 }}
+            animate={{ opacity: 1, scale: 1 }}
+            exit={{ opacity: 0, scale: 0.98 }}
+            className="flex-1 h-full"
+          >
+            <DocumentComparer
+              docs={docs}
+              onClose={() => setCurrentView('home')}
+              onOpenDoc={(docId) => {
+                handleOpenDoc(docId);
+                setCurrentView('viewer');
+              }}
             />
           </motion.div>
         ) : (
@@ -525,6 +1032,17 @@ export default function App() {
                 >
                   <Plus className="w-4 h-4" />
                 </button>
+
+                {/* Quick side-by-side compare utility button */}
+                <button
+                  id="tab-btn-compare"
+                  onClick={() => setCurrentView('compare')}
+                  className="ml-1.5 px-2.5 py-1 text-slate-400 hover:text-white hover:bg-slate-800 rounded transition-colors flex items-center gap-1 text-[11px] font-black cursor-pointer bg-slate-800/40"
+                  title="So sánh song song 2 tài liệu"
+                >
+                  <GitCompare className="w-3.5 h-3.5 text-violet-400" />
+                  <span>So sánh</span>
+                </button>
               </div>
 
               <div className="flex items-center space-x-2 text-[11px] text-yellow-400 font-bold bg-slate-950 border border-slate-800 px-3 py-1 rounded">
@@ -550,6 +1068,15 @@ export default function App() {
               onToggleAISidebar={() => setAiSidebarOpen(!aiSidebarOpen)}
               onHomeClick={() => setCurrentView('home')}
               onConvertClick={handleConvertDoc}
+              onWatermarkClick={() => setShowWatermarkModal(true)}
+              onRemoveWatermarkClick={handleRemoveWatermark}
+              hasWatermark={!!activeDoc?.watermark}
+              onUsbSignClick={() => {
+                setShowUsbModal(true);
+                setUsbModalTab('sign');
+              }}
+              onSavePDF={() => handleConvertDoc('PDF')}
+              onConfigureSignature={() => setShowSignatureConfigModal(true)}
             />
 
             {/* LOWER CONTENT DOCKS */}
@@ -584,6 +1111,20 @@ export default function App() {
                   onAddStamp={handleAddStamp}
                   onAddSignature={handleAddSignature}
                   onDeleteAnnotation={handleDeleteAnnotation}
+                  onSavePDF={() => handleConvertDoc('PDF')}
+                  onUpdateSignaturePosition={handleUpdateSignaturePosition}
+                  onUpdateStampPosition={handleUpdateStampPosition}
+                  onToolChange={setActiveTool}
+                  onUpdatePageParagraph={handleUpdatePageParagraph}
+                  onUpdatePageTitle={handleUpdatePageTitle}
+                  sigConfig={{
+                    name: sigConfigName,
+                    email: sigConfigInfo,
+                    type: sigConfigType,
+                    drawnDataUrl: sigConfigDrawnPath,
+                    fontStyle: sigConfigFontStyle,
+                    color: sigConfigColor
+                  }}
                 />
               ) : (
                 <div className="flex-1 flex items-center justify-center p-8 bg-slate-700/5 text-slate-400 italic">
@@ -639,12 +1180,14 @@ export default function App() {
 
               <div>
                 <h3 className="text-sm font-bold text-slate-800">
-                  {exportProgress.completed ? 'Chuyển Đổi Hoàn Tất!' : `Đang Chuyển Đổi Sang ${exportProgress.format}`}
+                  {exportProgress.completed 
+                    ? (exportProgress.format === 'PDF' ? 'Đóng Gói Chữ Ký Thành Công!' : 'Chuyển Đổi Hoàn Tất!') 
+                    : (exportProgress.format === 'PDF' ? 'Đang Đóng Gói & Bảo Mật PDF...' : `Đang Chuyển Đổi Sang ${exportProgress.format}`)}
                 </h3>
                 <p className="text-xs text-slate-500 mt-1">
                   {exportProgress.completed 
-                    ? 'Tài liệu của bạn đã sẵn sàng dưới phiên bản nén độ phân giải cao.' 
-                    : `Hệ thống Việt PDF đang bóc tách kết cấu tệp tin...`}
+                    ? 'Tài liệu của bạn đã được kiểm duyệt mật mã và kết xuất thành công.' 
+                    : (exportProgress.format === 'PDF' ? 'Hệ thống đang nhúng dấu mộc pháp lý và chữ ký bảo mật...' : 'Hệ thống Việt PDF đang bóc tách kết cấu tệp tin...')}
                 </p>
               </div>
 
@@ -652,8 +1195,8 @@ export default function App() {
               <div className="space-y-1.5">
                 <div className="w-full bg-slate-100 h-2 rounded-full overflow-hidden">
                   <div 
-                    className="bg-red-600 h-full transition-all duration-300 rounded-full" 
-                    style={{ width: `${exportProgress.progress}%` }}
+                    className={`h-full transition-all duration-300 rounded-full ${exportProgress.format === 'PDF' ? 'bg-emerald-600' : 'bg-red-650'}`} 
+                    style={{ width: `${exportProgress.progress}%`, backgroundColor: exportProgress.format === 'PDF' ? '#10b981' : '#da251d' }}
                   ></div>
                 </div>
                 <div className="flex justify-between text-[10px] text-slate-400 font-black">
@@ -667,12 +1210,15 @@ export default function App() {
                   <p>{exportProgress.resultText}</p>
                   <button
                     onClick={() => {
-                      alert(`Đã khởi động tải xuống tệp: ${activeDoc?.fileTitle.replace('.pdf', '')}_converted.${exportProgress.format.toLowerCase()}`);
+                      const suffix = exportProgress.format === 'PDF' ? '_signed.pdf' : `_converted.${exportProgress.format.toLowerCase()}`;
+                      alert(`Đã khởi động tải xuống tệp: ${activeDoc?.fileTitle.replace('.pdf', '')}${suffix}`);
                     }}
-                    className="w-full py-2 bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs rounded-lg transition-all flex items-center justify-center gap-2 cursor-pointer"
+                    className={`w-full py-2 text-white font-bold text-xs rounded-lg transition-all flex items-center justify-center gap-2 cursor-pointer ${
+                      exportProgress.format === 'PDF' ? 'bg-emerald-600 hover:bg-emerald-700' : 'bg-slate-900 hover:bg-slate-800'
+                    }`}
                   >
                     <Download className="w-3.5 h-3.5" />
-                    Tải Tệp {exportProgress.format} Ngay
+                    Tải Tệp {exportProgress.format === 'PDF' ? 'PDF ĐÃ KÝ' : exportProgress.format} Ngay
                   </button>
                 </div>
               )}
@@ -689,6 +1235,432 @@ export default function App() {
           </div>
         )}
       </AnimatePresence>
+
+      {/* 3. WATERMARK CONFIGURATION MODAL */}
+      <AnimatePresence>
+        {showWatermarkModal && (
+          <div className="fixed inset-0 bg-black/50 backdrop-blur-3xs flex items-center justify-center z-50 p-4">
+            <motion.div
+              initial={{ scale: 0.95, opacity: 0, y: 15 }}
+              animate={{ scale: 1, opacity: 1, y: 0 }}
+              exit={{ scale: 0.95, opacity: 0, y: 15 }}
+              className="bg-white border border-slate-200 rounded-2xl max-w-xl w-full shadow-2xl font-sans overflow-hidden flex flex-col md:flex-row h-[550px] md:h-[430px]"
+            >
+              {/* Left Side: Parameters Form */}
+              <div className="flex-1 p-5 flex flex-col justify-between overflow-y-auto border-b md:border-b-0 md:border-r border-slate-100">
+                <div className="space-y-4">
+                  <div className="flex items-center gap-2">
+                    <div className="w-8 h-8 rounded-lg bg-amber-50 text-amber-600 flex items-center justify-center">
+                      <Sparkles className="w-4 h-4 text-amber-500 fill-amber-300" />
+                    </div>
+                    <div>
+                      <h3 className="text-sm font-black text-slate-800 uppercase tracking-wider">Cấu Hình Watermark</h3>
+                      <p className="text-[10px] text-slate-400 font-bold">Đóng dấu chìm bảo mật bản quyền tác giả</p>
+                    </div>
+                  </div>
+
+                  {/* Text Input */}
+                  <div className="space-y-1">
+                    <label className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">Nội dung đóng dấu</label>
+                    <input
+                      type="text"
+                      value={watermarkText}
+                      onChange={(e) => setWatermarkText(e.target.value)}
+                      placeholder="Nhập nội dung Watermark..."
+                      className="w-full px-3 py-1.5 border border-slate-250 rounded-lg text-xs font-bold text-slate-800 focus:outline-none focus:ring-2 focus:ring-red-500/20 focus:border-red-500"
+                    />
+                    
+                    {/* Suggestions list */}
+                    <div className="flex flex-wrap gap-1 pt-1.5">
+                      {['BẢN QUYỀN VIỆT PDF', 'BẢN MẬT', 'KHÔNG SAO CHÉP', 'DEMO ONLY'].map((suggestion) => (
+                        <button
+                          key={suggestion}
+                          type="button"
+                          onClick={() => setWatermarkText(suggestion)}
+                          className="px-2 py-0.5 rounded bg-slate-100 hover:bg-slate-200 text-[10px] font-bold text-slate-500 transition-colors cursor-pointer"
+                        >
+                          {suggestion}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* Color Selector */}
+                  <div className="space-y-1">
+                    <label className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">Màu sắc dấu chìm</label>
+                    <div className="flex items-center space-x-2 pt-1">
+                      {[
+                        { code: '#cbd5e1', label: 'Bạc nhẹ' },
+                        { code: '#94a3b8', label: 'Xám đậm' },
+                        { code: '#ef4444', label: 'Đỏ tươi' },
+                        { code: '#3b82f6', label: 'Xanh dương' },
+                        { code: '#10b981', label: 'Xanh lá' },
+                        { code: '#f97316', label: 'Cam bản quyền' }
+                      ].map((colorObj) => (
+                        <button
+                          key={colorObj.code}
+                          type="button"
+                          onClick={() => setWatermarkColor(colorObj.code)}
+                          className={`w-5 h-5 rounded-full border transition-all cursor-pointer flex items-center justify-center ${
+                            watermarkColor === colorObj.code ? 'border-slate-800 ring-2 ring-slate-800/10 scale-110' : 'border-slate-200'
+                          }`}
+                          style={{ backgroundColor: colorObj.code }}
+                          title={colorObj.label}
+                        >
+                          {watermarkColor === colorObj.code && (
+                            <span className="w-1.5 h-1.5 bg-white rounded-full"></span>
+                          )}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* Size, Rotation and Opacity Controls in Grid */}
+                  <div className="grid grid-cols-2 gap-3.5">
+                    {/* Opacity */}
+                    <div className="space-y-1">
+                      <div className="flex justify-between text-[11px] font-bold text-slate-500">
+                        <span className="uppercase tracking-wider">Độ mờ chìm</span>
+                        <span className="font-mono text-slate-700">{Math.round(watermarkOpacity * 100)}%</span>
+                      </div>
+                      <input
+                        type="range"
+                        min="0.05"
+                        max="0.5"
+                        step="0.05"
+                        value={watermarkOpacity}
+                        onChange={(e) => setWatermarkOpacity(parseFloat(e.target.value))}
+                        className="w-full accent-red-650 h-1.5 bg-slate-200 rounded-lg cursor-pointer"
+                      />
+                    </div>
+
+                    {/* Font Size */}
+                    <div className="space-y-1">
+                      <div className="flex justify-between text-[11px] font-bold text-slate-500">
+                        <span className="uppercase tracking-wider">Kích cỡ chữ</span>
+                        <span className="font-mono text-slate-700">{watermarkFontSize}px</span>
+                      </div>
+                      <input
+                        type="range"
+                        min="20"
+                        max="80"
+                        value={watermarkFontSize}
+                        onChange={(e) => setWatermarkFontSize(parseInt(e.target.value))}
+                        className="w-full accent-red-650 h-1.5 bg-slate-200 rounded-lg cursor-pointer"
+                      />
+                    </div>
+
+                    {/* Rotation Angle */}
+                    <div className="space-y-1 col-span-2">
+                      <div className="flex justify-between text-[11px] font-bold text-slate-500">
+                        <span className="uppercase tracking-wider">Góc xoay chữ</span>
+                        <span className="font-mono text-slate-700">{watermarkRotation}°</span>
+                      </div>
+                      <input
+                        type="range"
+                        min="-90"
+                        max="90"
+                        value={watermarkRotation}
+                        onChange={(e) => setWatermarkRotation(parseInt(e.target.value))}
+                        className="w-full accent-red-650 h-1.5 bg-slate-200 rounded-lg cursor-pointer"
+                      />
+                    </div>
+                  </div>
+                </div>
+
+                {/* Form Buttons */}
+                <div className="flex items-center space-x-2 pt-4">
+                  <button
+                    type="button"
+                    onClick={() => setShowWatermarkModal(false)}
+                    className="flex-1 py-1.5 border border-slate-200 text-xs font-bold text-slate-500 hover:bg-slate-50 rounded-lg transition-colors cursor-pointer"
+                  >
+                    Hủy Bỏ
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      handleApplyWatermark(
+                        watermarkText,
+                        watermarkColor,
+                        watermarkOpacity,
+                        watermarkRotation,
+                        watermarkFontSize
+                      );
+                      setShowWatermarkModal(false);
+                      alert("Đã thiết lập đóng dấu bản quyền Watermark chìm thành công trên toàn bộ trang của tài liệu!");
+                    }}
+                    className="flex-1 py-1.5 bg-red-600 hover:bg-red-700 text-white font-bold text-xs rounded-lg shadow-sm transition-colors cursor-pointer"
+                  >
+                    Áp Dụng Đấu Chìm
+                  </button>
+                </div>
+              </div>
+
+              {/* Right Side: Visual Mockup Live Preview */}
+              <div className="w-full md:w-[220px] bg-slate-50 p-5 flex flex-col justify-center items-center select-none text-center">
+                <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-3 leading-none block">Xem trước thời gian thực</span>
+                
+                {/* Simulated A4 visual sheet */}
+                <div className="w-[140px] h-[190px] bg-white border border-slate-200 shadow-md rounded-md relative p-2.5 overflow-hidden flex flex-col justify-between">
+                  {/* Decorative lines to act as fake text blocks */}
+                  <div className="space-y-1 z-1 pointer-events-none opacity-40">
+                    <div className="h-1 bg-slate-200 rounded-xs w-full"></div>
+                    <div className="h-1 bg-slate-200 rounded-xs w-[90%]"></div>
+                    <div className="h-1 bg-slate-200 rounded-xs w-full"></div>
+                    <div className="h-1 bg-slate-200 rounded-xs w-[80%]"></div>
+                    <div className="h-1 bg-slate-200 rounded-xs w-[95%]"></div>
+                  </div>
+
+                  {/* Watermark overlay preview */}
+                  <div 
+                    className="absolute inset-0 flex items-center justify-center pointer-events-none overflow-hidden select-none"
+                    style={{ opacity: watermarkOpacity }}
+                  >
+                    <span 
+                      style={{
+                        color: watermarkColor,
+                        fontSize: `${watermarkFontSize * 0.32}px`, // scaling for mockup size
+                        transform: `rotate(${watermarkRotation}deg)`,
+                        fontWeight: 950,
+                        whiteSpace: 'nowrap',
+                        fontFamily: 'sans-serif'
+                      }}
+                      className="uppercase tracking-wider inline-block text-[10px]"
+                    >
+                      {watermarkText || 'BẢN QUYỀN'}
+                    </span>
+                  </div>
+
+                  <div className="space-y-1 z-1 pointer-events-none opacity-40">
+                    <div className="h-1 bg-slate-200 rounded-xs w-[85%]"></div>
+                    <div className="h-1 bg-slate-200 rounded-xs w-full"></div>
+                    <div className="h-1 bg-slate-200 rounded-xs w-[75%]"></div>
+                  </div>
+                </div>
+
+                <p className="text-[9px] text-slate-400 mt-3 font-semibold px-2">
+                  Dấu chìm tự động trải rộng nghiêng chéo trên tất cả các trang PDF hiện hữu.
+                </p>
+              </div>
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
+
+      {/* FLOAT SHORTCUTS TRIGGER HELPER */}
+      <div className="fixed bottom-4 right-4 z-40 flex items-center gap-2">
+        <button
+          onClick={() => setShowShortcutsModal(true)}
+          className="bg-slate-900 hover:bg-slate-800 text-slate-100 p-2.5 rounded-full shadow-lg border border-slate-700 flex items-center gap-2 text-xs font-bold transition-all group cursor-pointer"
+          style={{ boxShadow: '0 4px 12px rgba(0,0,0,0.15)' }}
+          title="Bảng phím tắt nhanh (F1 hoặc Ctrl + /)"
+        >
+          <Keyboard className="w-4 h-4 text-yellow-400" />
+          <span className="max-w-0 overflow-hidden group-hover:max-w-xs transition-all duration-300 ease-out whitespace-nowrap text-[11px] font-semibold text-slate-205">
+            F1: Phím tắt nhanh
+          </span>
+        </button>
+      </div>
+
+      {/* KEYBOARD SHORTCUTS GUIDE MODAL */}
+      <AnimatePresence>
+        {showShortcutsModal && (
+          <div className="fixed inset-0 bg-black/60 backdrop-blur-3xs flex items-center justify-center z-50 p-4">
+            <motion.div
+              initial={{ scale: 0.95, opacity: 0, y: 15 }}
+              animate={{ scale: 1, opacity: 1, y: 0 }}
+              exit={{ scale: 0.95, opacity: 0, y: 15 }}
+              className="bg-white border border-slate-200 rounded-2xl max-w-2xl w-full shadow-2xl font-sans overflow-hidden flex flex-col h-[525px]"
+            >
+              {/* Header */}
+              <div className="px-6 py-4 bg-slate-900 border-b border-slate-800 flex items-center justify-between text-white shrink-0">
+                <div className="flex items-center space-x-3">
+                  <div className="w-8 h-8 rounded-lg bg-yellow-500/10 text-yellow-400 flex items-center justify-center border border-yellow-500/20">
+                    <Keyboard className="w-4 h-4 text-yellow-400" />
+                  </div>
+                  <div>
+                    <h3 className="text-sm font-black text-slate-100 uppercase tracking-wider flex items-center gap-2">
+                      Phím tắt Việt PDF 🇻🇳
+                    </h3>
+                    <p className="text-[10px] text-slate-400 font-bold">Thao tác siêu tốc không cần dùng chuột</p>
+                  </div>
+                </div>
+                <button
+                  onClick={() => setShowShortcutsModal(false)}
+                  className="p-1.5 hover:bg-slate-800 rounded-lg transition-colors text-slate-400 hover:text-white cursor-pointer"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+
+              {/* Shortcuts content with categorization */}
+              <div className="flex-1 overflow-y-auto p-6 space-y-6 bg-slate-50">
+                {/* Category 1: Giao diện & Thao tác chung */}
+                <div className="space-y-2.5">
+                  <h4 className="text-[11px] font-black text-slate-400 uppercase tracking-widest border-b border-slate-200 pb-1">Giao diện & Thao tác chung</h4>
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+                    <div className="flex items-center justify-between p-2.5 bg-white border border-slate-150 rounded-xl text-xs font-medium">
+                      <span className="text-slate-600">Mở bảng phím tắt này</span>
+                      <div className="flex gap-1">
+                        <kbd className="px-2 py-0.5 bg-slate-100 border border-slate-300 rounded font-mono text-[10px] font-bold text-slate-700 shadow-3xs">F1</kbd>
+                        <span className="text-slate-400">hoặc</span>
+                        <kbd className="px-1.5 py-0.5 bg-slate-100 border border-slate-300 rounded font-mono text-[10px] font-bold text-slate-700 shadow-3xs">Ctrl</kbd>
+                        <span className="text-slate-400">+</span>
+                        <kbd className="px-1.5 py-0.5 bg-slate-100 border border-slate-300 rounded font-mono text-[10px] font-bold text-slate-700 shadow-3xs">/</kbd>
+                      </div>
+                    </div>
+                    <div className="flex items-center justify-between p-2.5 bg-white border border-slate-150 rounded-xl text-xs font-medium">
+                      <span className="text-slate-600">Đóng cửa sổ / Thoát Modal</span>
+                      <kbd className="px-1.5 py-0.5 bg-slate-100 border border-slate-300 rounded font-mono text-[10px] font-bold text-slate-700 shadow-3xs">Esc</kbd>
+                    </div>
+                    <div className="flex items-center justify-between p-2.5 bg-white border border-slate-150 rounded-xl text-xs font-medium">
+                      <span className="text-slate-600">Quay lại màn hình Trang chủ</span>
+                      <div className="flex gap-1 items-center">
+                        <kbd className="px-1.5 py-0.5 bg-slate-100 border border-slate-300 rounded font-mono text-[10px] font-bold text-slate-700 shadow-3xs">Alt</kbd>
+                        <span className="text-slate-400">+</span>
+                        <kbd className="px-1.5 py-0.5 bg-slate-100 border border-slate-300 rounded font-mono text-[10px] font-bold text-slate-700 shadow-3xs">H</kbd>
+                      </div>
+                    </div>
+                    <div className="flex items-center justify-between p-2.5 bg-white border border-slate-150 rounded-xl text-xs font-medium">
+                      <span className="text-slate-600">Lưu / Xuất bản tệp PDF</span>
+                      <div className="flex gap-1 items-center">
+                        <kbd className="px-1.5 py-0.5 bg-slate-100 border border-slate-300 rounded font-mono text-[10px] font-bold text-slate-700 shadow-3xs">Ctrl</kbd>
+                        <span className="text-slate-400">+</span>
+                        <kbd className="px-1.5 py-0.5 bg-slate-100 border border-slate-300 rounded font-mono text-[10px] font-bold text-slate-700 shadow-3xs">S</kbd>
+                      </div>
+                    </div>
+                    <div className="flex items-center justify-between p-2.5 bg-white border border-slate-150 rounded-xl text-xs font-medium">
+                      <span className="text-slate-600">Yêu thích / Đánh dấu sao PDF</span>
+                      <div className="flex gap-1 items-center">
+                        <kbd className="px-1.5 py-0.5 bg-slate-100 border border-slate-300 rounded font-mono text-[10px] font-bold text-slate-700 shadow-3xs">Ctrl</kbd>
+                        <span className="text-slate-400">+</span>
+                        <kbd className="px-1.5 py-0.5 bg-slate-100 border border-slate-300 rounded font-mono text-[10px] font-bold text-slate-700 shadow-3xs">D</kbd>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Category 2: Đọc & Điều hướng tài liệu */}
+                <div className="space-y-2.5">
+                  <h4 className="text-[11px] font-black text-slate-400 uppercase tracking-widest border-b border-slate-200 pb-1">Xem & Di chuyển trong PDF</h4>
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+                    <div className="flex items-center justify-between p-2.5 bg-white border border-slate-150 rounded-xl text-xs font-medium">
+                      <span className="text-slate-600 font-semibold">Trở về Trang trước</span>
+                      <div className="flex gap-1">
+                        <kbd className="px-1.5 py-0.5 bg-slate-100 border border-slate-300 rounded font-mono text-[10px] font-bold text-slate-700 shadow-3xs">←</kbd>
+                        <span className="text-slate-400">hoặc</span>
+                        <kbd className="px-1.5 py-0.5 bg-slate-100 border border-slate-300 rounded font-mono text-[10.5px] font-bold text-slate-700 shadow-3xs">PgUp</kbd>
+                      </div>
+                    </div>
+                    <div className="flex items-center justify-between p-2.5 bg-white border border-slate-150 rounded-xl text-xs font-medium">
+                      <span className="text-slate-600 font-semibold">Sang Trang tiếp theo</span>
+                      <div className="flex gap-1">
+                        <kbd className="px-1.5 py-0.5 bg-slate-100 border border-slate-300 rounded font-mono text-[10px] font-bold text-slate-700 shadow-3xs">→</kbd>
+                        <span className="text-slate-400">hoặc</span>
+                        <kbd className="px-1.5 py-0.5 bg-slate-100 border border-slate-300 rounded font-mono text-[10px] font-bold text-slate-700 shadow-3xs">PgDn</kbd>
+                      </div>
+                    </div>
+                    <div className="flex items-center justify-between p-2.5 bg-white border border-slate-150 rounded-xl text-xs font-medium">
+                      <span className="text-slate-600">Phóng to trang tài liệu (+25%)</span>
+                      <div className="flex gap-1 items-center">
+                        <kbd className="px-1.5 py-0.5 bg-slate-100 border border-slate-300 rounded font-mono text-[10px] font-bold text-slate-700 shadow-3xs">Ctrl</kbd>
+                        <span className="text-slate-400">+</span>
+                        <kbd className="px-1.5 py-0.5 bg-slate-100 border border-slate-300 rounded font-mono text-[10px] font-bold text-slate-700 shadow-3xs">+</kbd>
+                      </div>
+                    </div>
+                    <div className="flex items-center justify-between p-2.5 bg-white border border-slate-150 rounded-xl text-xs font-medium">
+                      <span className="text-slate-600">Thu nhỏ trang tài liệu (-25%)</span>
+                      <div className="flex gap-1 items-center">
+                        <kbd className="px-1.5 py-0.5 bg-slate-100 border border-slate-300 rounded font-mono text-[10px] font-bold text-slate-700 shadow-3xs">Ctrl</kbd>
+                        <span className="text-slate-400">+</span>
+                        <kbd className="px-1.5 py-0.5 bg-slate-100 border border-slate-300 rounded font-mono text-[10px] font-bold text-slate-700 shadow-3xs">-</kbd>
+                      </div>
+                    </div>
+                    <div className="flex items-center justify-between p-2.5 bg-white border border-slate-150 rounded-xl text-xs font-medium">
+                      <span className="text-slate-600">Đưa trang về Zoom 100% chuẩn</span>
+                      <div className="flex gap-1 items-center">
+                        <kbd className="px-1.5 py-0.5 bg-slate-100 border border-slate-300 rounded font-mono text-[10px] font-bold text-slate-700 shadow-3xs">Ctrl</kbd>
+                        <span className="text-slate-400">+</span>
+                        <kbd className="px-1.5 py-0.5 bg-slate-100 border border-slate-300 rounded font-mono text-[10px] font-bold text-slate-700 shadow-3xs">0</kbd>
+                      </div>
+                    </div>
+                    <div className="flex items-center justify-between p-2.5 bg-white border border-slate-150 rounded-xl text-xs font-medium">
+                      <span className="text-slate-600">Xoay trang tài liệu 90 độ</span>
+                      <div className="flex gap-1 items-center">
+                        <kbd className="px-1.5 py-0.5 bg-slate-100 border border-slate-300 rounded font-mono text-[10px] font-bold text-slate-700 shadow-3xs">Ctrl</kbd>
+                        <span className="text-slate-400">+</span>
+                        <kbd className="px-1.5 py-0.5 bg-slate-100 border border-slate-300 rounded font-mono text-[10px] font-bold text-slate-700 shadow-3xs">R</kbd>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Category 3: Tính năng nâng cao */}
+                <div className="space-y-2.5">
+                  <h4 className="text-[11px] font-black text-slate-400 uppercase tracking-widest border-b border-slate-200 pb-1">Công cụ cao cấp & Trợ lý</h4>
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+                    <div className="flex items-center justify-between p-2.5 bg-white border border-slate-150 rounded-xl text-xs font-medium">
+                      <span className="text-slate-600">Trợ lý AI Gemini (Bật / Tắt)</span>
+                      <div className="flex gap-1 items-center">
+                        <kbd className="px-1.5 py-0.5 bg-slate-100 border border-slate-300 rounded font-mono text-[10px] font-bold text-slate-700 shadow-3xs">Ctrl</kbd>
+                        <span className="text-slate-400">+</span>
+                        <kbd className="px-1.5 py-0.5 bg-slate-100 border border-slate-300 rounded font-mono text-[10px] font-bold text-slate-700 shadow-3xs">K</kbd>
+                      </div>
+                    </div>
+                    <div className="flex items-center justify-between p-2.5 bg-white border border-slate-150 rounded-xl text-xs font-medium">
+                      <span className="text-slate-600">Đóng dấu chìm Watermark chéo</span>
+                      <div className="flex gap-1 items-center">
+                        <kbd className="px-1.5 py-0.5 bg-slate-100 border border-slate-300 rounded font-mono text-[10px] font-bold text-slate-700 shadow-3xs">Ctrl</kbd>
+                        <span className="text-slate-400">+</span>
+                        <kbd className="px-1.5 py-0.5 bg-slate-100 border border-slate-300 rounded font-mono text-[10px] font-bold text-slate-700 shadow-3xs">W</kbd>
+                      </div>
+                    </div>
+                    <div className="col-span-1 md:col-span-2 flex items-center justify-between p-2.5 bg-white border border-slate-150 rounded-xl text-xs font-medium">
+                      <span className="text-slate-600 font-bold text-slate-800">Chọn Tab Thanh Công cụ nhanh 🌟</span>
+                      <div className="flex gap-1 items-center bg-slate-50 px-2 py-1 rounded-lg border border-slate-200">
+                        <kbd className="px-1.5 py-0.5 bg-white border border-slate-300 rounded font-mono text-[10px] font-bold text-slate-700 shadow-3xs">Alt</kbd>
+                        <span className="text-slate-400">+</span>
+                        <kbd className="px-1.5 py-0.5 bg-white border border-slate-300 rounded font-mono text-[10px] font-bold text-slate-700 shadow-3xs">1 ~ 5</kbd>
+                        <span className="text-[10px] text-slate-400 ml-2">(1: Trang chủ, 2: Chú giải, 3: Bảo vệ, ...)</span>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              {/* Informative Footer */}
+              <div className="px-6 py-4 bg-slate-100 border-t border-slate-200 text-center shrink-0">
+                <p className="text-[10.5px] font-bold text-slate-500">
+                  Mẹo: Nhấn các phím chức năng khi đang mở tài liệu PDF để thao tác mượt mà như chuyên gia văn phòng!
+                </p>
+              </div>
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
+
+      {/* Signature Configuration and Drawing Pad Modal */}
+      <SignatureConfigModal
+        isOpen={showSignatureConfigModal}
+        onClose={() => setShowSignatureConfigModal(false)}
+        initialName={sigConfigName}
+        initialInfo={sigConfigInfo}
+        initialColor={sigConfigColor}
+        initialFontStyle={sigConfigFontStyle}
+        onSave={(cfg) => {
+          setSigConfigName(cfg.name);
+          setSigConfigInfo(cfg.info);
+          setSigConfigType(cfg.type);
+          setSigConfigDrawnPath(cfg.drawnDataUrl);
+          setSigConfigFontStyle(cfg.fontStyle);
+          setSigConfigColor(cfg.color);
+          
+          // Switch to signature tool to drop
+          setActiveTool('signature');
+          alert("Thiết lập chữ ký hoàn tất! Nhấp chuột vào vị trí bất kỳ trên trang tài liệu để đặt chữ ký vừa thiết kế xuống.");
+        }}
+      />
     </div>
   );
 }

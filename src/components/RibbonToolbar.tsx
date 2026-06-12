@@ -4,12 +4,13 @@ import {
   FileSpreadsheet, FileVolume2, Image, FileText, Eraser, 
   PenTool, Eye, RefreshCw, Scissors, RotateCw, FileSymlink,
   MessageSquare, Highlighter, Underline, ChevronDown, Check,
-  Activity, ShieldAlert, Award, AlertCircle, Trash2, Home
+  Activity, ShieldAlert, Award, AlertCircle, Trash2, Home,
+  Cpu, Key, Download
 } from 'lucide-react';
 
 export type RibbonTab = 'file' | 'home' | 'convert' | 'edit' | 'comment' | 'protect';
 
-export type ToolType = 'hand' | 'selectText' | 'highlight' | 'draw' | 'stamp' | 'signature' | 'erase';
+export type ToolType = 'hand' | 'selectText' | 'highlight' | 'draw' | 'stamp' | 'signature' | 'erase' | 'editText';
 
 interface RibbonToolbarProps {
   activeTab: RibbonTab;
@@ -24,6 +25,12 @@ interface RibbonToolbarProps {
   onToggleAISidebar: () => void;
   onHomeClick: () => void;
   onConvertClick: (format: string) => void;
+  onWatermarkClick: () => void;
+  onRemoveWatermarkClick: () => void;
+  hasWatermark: boolean;
+  onUsbSignClick: () => void;
+  onSavePDF?: () => void;
+  onConfigureSignature?: () => void;
 }
 
 export default function RibbonToolbar({
@@ -38,7 +45,13 @@ export default function RibbonToolbar({
   onRotatePages,
   onToggleAISidebar,
   onHomeClick,
-  onConvertClick
+  onConvertClick,
+  onWatermarkClick,
+  onRemoveWatermarkClick,
+  hasWatermark,
+  onUsbSignClick,
+  onSavePDF,
+  onConfigureSignature
 }: RibbonToolbarProps) {
   const [dropdownOpen, setDropdownOpen] = useState<'stamp' | null>(null);
 
@@ -66,10 +79,53 @@ export default function RibbonToolbar({
           </button>
           <span className="text-slate-500">|</span>
           <span className="text-slate-200 font-bold tracking-tight flex items-center gap-1.5">
+            <span className="w-5.5 h-5.5 bg-gradient-to-tr from-red-650 to-red-500 rounded flex items-center justify-center border border-red-500/20 shrink-0 shadow-sm shadow-red-500/20">
+              <svg viewBox="0 0 100 100" fill="none" className="w-4.5 h-4.5 select-none" xmlns="http://www.w3.org/2000/svg">
+                <defs>
+                  <linearGradient id="gold-grad-mini" x1="0%" y1="0%" x2="100%" y2="100%">
+                    <stop offset="0%" stopColor="#ffe066" />
+                    <stop offset="100%" stopColor="#f59e0b" />
+                  </linearGradient>
+                </defs>
+                <path 
+                  d="M50,80 C40,75 22,50 14,24 C23,38 38,55 46,65 C45,55 40,42 34,26 C41,40 47,54 49,60 C48,45 44,32 40,16 C47,32 50,48 50,56" 
+                  stroke="url(#gold-grad-mini)" 
+                  strokeWidth="4" 
+                  strokeLinecap="round" 
+                  strokeLinejoin="round" 
+                />
+                <path 
+                  d="M50,80 C60,75 78,50 86,24 C77,38 62,55 54,65 C55,55 60,42 66,26 C59,40 53,54 51,60 C52,45 56,32 60,16 C53,32 50,48 50,56" 
+                  stroke="url(#gold-grad-mini)" 
+                  strokeWidth="4" 
+                  strokeLinecap="round" 
+                  strokeLinejoin="round" 
+                />
+                <path 
+                  d="M50,80 C50,70 51,56 50,48 C49,42 47,36 49,30 C50,26 53,24 55,21 C57,18 56,15 53,15 C49,15 47,19 46,24 C45,28 47,33 48,39 L48,58 Z" 
+                  fill="#ffffff" 
+                />
+                <path 
+                  d="M55,21 C62,19 72,17 80,16 C72,21 63,22 56,23" 
+                  stroke="#ffffff" 
+                  strokeWidth="2.5" 
+                  strokeLinecap="round" 
+                />
+              </svg>
+            </span>
             Việt PDF <span className="text-xs">🇻🇳</span>
           </span>
           <span className="text-slate-500">•</span>
           <span className="text-[11px] text-slate-400">Chế độ Xem nhiều Tab Song Song</span>
+          <span className="text-slate-500">|</span>
+          <button 
+            onClick={onSavePDF}
+            className="flex items-center gap-1.5 px-3 py-1 text-[11px] font-black text-white bg-emerald-600 hover:bg-emerald-700 active:scale-95 rounded-md transition-all cursor-pointer shadow-sm animate-pulse m-1"
+            title="Bấm để đóng gói chữ ký số, watermark và tải tệp PDF đã chỉnh sửa về máy"
+          >
+            <Download className="w-3.5 h-3.5 text-white" />
+            LƯU / TẢI PDF ĐÃ KÝ
+          </button>
         </div>
 
         {/* Center section: Tab name descriptor or branding */}
@@ -280,10 +336,12 @@ export default function RibbonToolbar({
               <div className="flex items-center gap-1.5">
                 <button
                   onClick={() => {
-                    alert("Chữ biên tập văn bản: Hãy nhấp vào khối chữ trực tiếp trên PDF để bắt đầu sửa nội dung (Tháp văn bản hỗ trợ sửa trực tiếp dạng form thô).");
-                    onToolChange('selectText');
+                    onToolChange('editText');
                   }}
-                  className="px-3.5 py-1.5 rounded-lg border border-slate-300 hover:border-slate-400 hover:bg-slate-50 text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+                  className={`px-3.5 py-1.5 rounded-lg border text-xs font-bold flex items-center gap-1.5 cursor-pointer transition-colors ${
+                    activeTool === 'editText' ? 'bg-red-50 border-red-200 text-red-650' : 'border-slate-300 hover:border-slate-400 hover:bg-slate-50'
+                  }`}
+                  title="Click trực tiếp lên bất kỳ văn bản nào để chỉnh sửa hoặc viết lại"
                 >
                   <Type className="w-4 h-4 text-red-600" />
                   Sửa đổi Văn bản (Edit Text)
@@ -464,19 +522,56 @@ export default function RibbonToolbar({
                 <button
                   id="tool-signature-btn"
                   onClick={() => {
-                    onToolChange('signature');
-                    alert("Ký số: Nhấp ở bất cứ điểm trống nào trên trang tài liệu (đặc biệt là cột Trang 2 ở tệp Hợp đồng) để tạo chữ ký tay mô phỏng chính chủ!");
+                    if (onConfigureSignature) {
+                      onConfigureSignature();
+                    } else {
+                      onToolChange('signature');
+                    }
                   }}
-                  className={`px-3.5 py-1.5 rounded-lg border text-xs font-bold flex items-center gap-1.5 cursor-pointer ${
+                  className={`px-3 py-1.5 rounded-lg border text-xs font-bold flex items-center gap-1.5 cursor-pointer shrink-0 transition-colors ${
                     activeTool === 'signature' ? 'bg-red-50 border-red-200 text-red-650' : 'border-slate-200 hover:bg-slate-50'
                   }`}
-                  title="Nhấp thả chữ ký tay nghệ thuật"
+                  title="Thiết lập cấu hình chữ ký tay và vẽ nét chữ nghệ thuật"
                 >
-                  <PenTool className="w-4 h-4 text-emerald-600" />
-                  Ký Tên Điện Tử (Sign PDF)
+                  <PenTool className="w-3.5 h-3.5 text-emerald-600" />
+                  Ký điện tử vẽ tay / chữ tạo kiểu
+                </button>
+                <button
+                  id="tool-usb-pki-btn"
+                  onClick={onUsbSignClick}
+                  className="px-3 py-1.5 rounded-lg border border-red-200 hover:bg-red-50 text-red-700 bg-red-50/20 text-xs font-black flex items-center gap-1 cursor-pointer transition-colors shrink-0"
+                  title="Cắm USB Token CA vật lý để ký số chính chủ bảo mật tuyệt đối"
+                >
+                  <Cpu className="w-4 h-4 text-red-600 animate-pulse" />
+                  Ký Số USB Token (CA)
                 </button>
               </div>
-              <span className="text-[10px] font-bold text-slate-400 mt-1 uppercase tracking-wide">Xác thực Chữ ký tươi</span>
+              <span className="text-[10px] font-bold text-slate-400 mt-1 uppercase tracking-wide">Xác thực Chữ ký số chuyên nghiệp</span>
+            </div>
+
+            {/* Group: Watermark */}
+            <div className="flex flex-col items-center justify-between border-r border-slate-200 pr-5 h-16">
+              <div className="flex items-center gap-2">
+                <button
+                  onClick={onWatermarkClick}
+                  className="px-3.5 py-1.5 rounded-lg border border-slate-200 hover:bg-amber-50 hover:border-amber-300 text-slate-800 transition-colors text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+                  title="Thêm đóng dấu Watermark bản quyền"
+                >
+                  <Award className="w-4 h-4 text-amber-500 fill-amber-100" />
+                  Thêm Watermark
+                </button>
+                {hasWatermark && (
+                  <button
+                    onClick={onRemoveWatermarkClick}
+                    className="px-3.5 py-1.5 rounded-lg border border-slate-200 hover:bg-red-50 hover:border-red-300 text-slate-800 transition-colors text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+                    title="Xóa đóng dấu bản quyền"
+                  >
+                    <Eraser className="w-4 h-4 text-red-500" />
+                    Xóa Watermark
+                  </button>
+                )}
+              </div>
+              <span className="text-[10px] font-bold text-slate-400 mt-1 uppercase tracking-wide">Đóng dấu Watermark</span>
             </div>
 
             {/* Group: Bảo mật */}

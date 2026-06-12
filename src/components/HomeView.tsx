@@ -3,7 +3,7 @@ import {
   FileText, Star, Cloud, Trash2, Search, Upload, Plus, 
   FileCode, Layers, Minimize, HelpCircle, Clock, Moon, Sun, 
   ChevronRight, Sparkles, FolderOpen, ArrowRight, X, Check,
-  Activity, Play, RotateCw
+  Activity, Play, RotateCw, GitCompare
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { PDFDoc } from '../types';
@@ -15,6 +15,7 @@ interface HomeViewProps {
   onCreateNewDoc: (title: string, content: string) => void;
   onMergeDocs: (selectedDocIds: string[], newTitle: string) => void;
   onCompressDoc: (docId: string, ratio: number) => void;
+  onCompareDocs: () => void;
 }
 
 export default function HomeView({ 
@@ -23,7 +24,8 @@ export default function HomeView({
   onStarDoc, 
   onCreateNewDoc,
   onMergeDocs,
-  onCompressDoc
+  onCompressDoc,
+  onCompareDocs
 }: HomeViewProps) {
   const [activeCategory, setActiveCategory] = useState<'recent' | 'starred' | 'cloud' | 'trash'>('recent');
   const [searchQuery, setSearchQuery] = useState('');
@@ -92,14 +94,52 @@ export default function HomeView({
         <div>
           {/* Logo Brand Header */}
           <div className="p-5 border-b border-slate-800 flex items-center space-x-3">
-            <div className="w-9 h-9 bg-red-600 rounded-md flex items-center justify-center shadow-lg shadow-red-600/15">
-              <span className="font-bold text-white text-lg tracking-wider">V</span>
+            <div className="w-10 h-10 bg-gradient-to-tr from-red-700 to-red-500 rounded-xl flex items-center justify-center shadow-lg shadow-red-650/40 border border-red-500/20 shrink-0">
+              <svg viewBox="0 0 100 100" fill="none" className="w-8 h-8 select-none" xmlns="http://www.w3.org/2000/svg">
+                <defs>
+                  <linearGradient id="gold-grad" x1="0%" y1="0%" x2="100%" y2="100%">
+                    <stop offset="0%" stopColor="#ffe066" />
+                    <stop offset="50%" stopColor="#f59e0b" />
+                    <stop offset="100%" stopColor="#b45309" />
+                  </linearGradient>
+                </defs>
+                <circle cx="50" cy="50" r="46" stroke="url(#gold-grad)" strokeWidth="1.2" className="opacity-30" />
+                <circle cx="50" cy="50" r="40" stroke="url(#gold-grad)" strokeWidth="0.8" strokeDasharray="2 2" className="opacity-40" />
+                <g className="opacity-20" stroke="url(#gold-grad)" strokeWidth="0.8">
+                  <path d="M50,14 L50,86 M14,50 L86,50 M24,24 L76,76 M24,76 L76,24" />
+                </g>
+                <path 
+                  d="M50,80 C40,75 22,50 14,24 C23,38 38,55 46,65 C45,55 40,42 34,26 C41,40 47,54 49,60 C48,45 44,32 40,16 C47,32 50,48 50,56" 
+                  stroke="url(#gold-grad)" 
+                  strokeWidth="2.5" 
+                  strokeLinecap="round" 
+                  strokeLinejoin="round" 
+                />
+                <path 
+                  d="M50,80 C60,75 78,50 86,24 C77,38 62,55 54,65 C55,55 60,42 66,26 C59,40 53,54 51,60 C52,45 56,32 60,16 C53,32 50,48 50,56" 
+                  stroke="url(#gold-grad)" 
+                  strokeWidth="2.5" 
+                  strokeLinecap="round" 
+                  strokeLinejoin="round" 
+                />
+                <path 
+                  d="M50,80 C50,70 51,56 50,48 C49,42 47,36 49,30 C50,26 53,24 55,21 C57,18 56,15 53,15 C49,15 47,19 46,24 C45,28 47,33 48,39 L48,58 Z" 
+                  fill="#ffffff" 
+                />
+                <path 
+                  d="M55,21 C62,19 72,17 80,16 C72,21 63,22 56,23" 
+                  stroke="#ffffff" 
+                  strokeWidth="1.5" 
+                  strokeLinecap="round" 
+                />
+                <circle cx="51.5" cy="21.5" r="1.2" fill="#ef4444" />
+              </svg>
             </div>
             <div>
               <h1 className="font-bold text-sm tracking-tight text-slate-100 flex items-center gap-1.5">
                 Việt PDF <span className="text-[13px] animate-pulse">🇻🇳</span>
               </h1>
-              <p className="text-[10px] text-yellow-400 font-semibold tracking-wider uppercase">Vietnam Edition</p>
+              <p className="text-[10px] text-yellow-450 font-black tracking-wider uppercase">V-Crane Edition</p>
             </div>
           </div>
 
@@ -255,7 +295,7 @@ export default function HomeView({
                 Công cụ & Tính năng Văn phòng nhanh
               </h2>
             </div>
-            <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+            <div className="grid grid-cols-2 lg:grid-cols-5 gap-4">
               {/* Box 1 */}
               <div 
                 onClick={() => setShowCreateModal(true)}
@@ -314,7 +354,24 @@ export default function HomeView({
                 </div>
               </div>
 
-              {/* Box 4 */}
+              {/* Box 4 (Comparison Tool) */}
+              <div 
+                onClick={onCompareDocs}
+                className="p-5 bg-white rounded-xl border border-slate-200 shadow-sm hover:shadow-md transition-all duration-200 cursor-pointer hover:border-violet-300 group relative overflow-hidden animate-fade-in"
+              >
+                <div className="w-10 h-10 rounded-lg bg-violet-50 text-violet-600 flex items-center justify-center mb-3">
+                  <GitCompare className="w-5 h-5" />
+                </div>
+                <h3 className="text-sm font-bold text-slate-800 flex items-center gap-1.5">
+                  So sánh song song <span className="text-[10px] text-violet-600 bg-violet-50 px-1 rounded-sm border border-violet-100 font-extrabold">NEW</span>
+                </h3>
+                <p className="text-xs text-slate-500 mt-1">Đối soán văn bản sai lệch</p>
+                <div className="absolute right-3 bottom-3 opacity-0 group-hover:opacity-100 transition-opacity">
+                  <ArrowRight className="w-4 h-4 text-violet-500" />
+                </div>
+              </div>
+
+              {/* Box 5 */}
               <div 
                 onClick={() => {
                   if (docs.length > 0) {
@@ -327,7 +384,7 @@ export default function HomeView({
                   <Sparkles className="w-5 h-5 fill-yellow-400 text-yellow-400" />
                 </div>
                 <h3 className="text-sm font-bold text-white">Trợ lý AI Gemini</h3>
-                <p className="text-xs text-slate-300 mt-1">Dịch và tóm tắt tệp tức thì</p>
+                <p className="text-xs text-slate-305 mt-1">Dịch và tóm tắt tệp tức thì</p>
                 <div className="absolute right-3 bottom-3 text-yellow-400">
                   <ChevronRight className="w-4 h-4" />
                 </div>

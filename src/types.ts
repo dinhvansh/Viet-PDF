@@ -42,8 +42,18 @@ export interface Signature {
   signerEmail: string;
   date: string;
   svgPath?: string; // fallback or custom drawn path
+  color?: string;
+  fontStyle?: string;
   x: number;
   y: number;
+  isUsbToken?: boolean;
+  usbTokenDetails?: {
+    certSubject: string;
+    serialNumber: string;
+    issuer: string;
+    signingTime: string;
+    organization: string;
+  };
 }
 
 export interface PDFAnnotation {
@@ -66,6 +76,14 @@ export interface PDFPage {
   chartType?: 'revenue' | 'expenses';
 }
 
+export interface WatermarkSettings {
+  text: string;
+  color: string;
+  opacity: number; // decimal from 0 to 1
+  rotation: number; // degrees, e.g., -30
+  fontSize: number; // px, e.g., 40
+}
+
 export interface PDFDoc {
   id: string;
   fileTitle: string;
@@ -76,6 +94,7 @@ export interface PDFDoc {
   category: 'recent' | 'starred' | 'cloud' | 'trash';
   pages: PDFPage[];
   annotations: PDFAnnotation;
+  watermark?: WatermarkSettings;
 }
 
 export interface Message {
