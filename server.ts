@@ -189,6 +189,119 @@ HƯỚNG DẪN TRẢ LỜI:
   }
 });
 
+// simulate translation when API key is missing
+function simulateTranslation(text: string, targetLanguage: string) {
+  const isEnglish = targetLanguage.toLowerCase().includes("anh") || targetLanguage.toLowerCase().includes("english");
+  const isJapanese = targetLanguage.toLowerCase().includes("nhật") || targetLanguage.toLowerCase().includes("japanese");
+  const isChinese = targetLanguage.toLowerCase().includes("trung") || targetLanguage.toLowerCase().includes("chinese");
+  const isFrench = targetLanguage.toLowerCase().includes("pháp") || targetLanguage.toLowerCase().includes("french");
+  const isKorean = targetLanguage.toLowerCase().includes("hàn") || targetLanguage.toLowerCase().includes("korean");
+
+  let header = `[Bản dịch sang ${targetLanguage}]\n\n`;
+
+  if (isEnglish) {
+    let EngText = text
+      .replace(/BÁO CÁO TÀI CHÍNH QUÝ 1\/2026/g, "FINANCIAL REPORT Q1/2026")
+      .replace(/Tập đoàn Cánh Chim Việt/g, "Viet Wing Group")
+      .replace(/Doanh thu thuần/g, "Net Revenue")
+      .replace(/Lợi nhuận sau thuế/g, "Net Profit After Tax")
+      .replace(/HỢP ĐỒNG DỊCH VỤ THIẾT KẾ WEBSITE/g, "WEBSITE DESIGN SERVICE CONTRACT")
+      .replace(/CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM/g, "SOCIALIST REPUBLIC OF VIETNAM")
+      .replace(/Độc lập - Tự do - Hạnh phúc/g, "Independence - Freedom - Happiness")
+      .replace(/đơn vị tiền tệ/g, "currency")
+      .replace(/Hướng dẫn Sử dụng/g, "User Manual")
+      .replace(/Bên A/g, "Party A")
+      .replace(/Bên B/g, "Party B")
+      .replace(/Cá nhân - Việt PDF/g, "Individual - Viet PDF")
+      .replace(/ĐÃ PHÊ DUYỆT/g, "APPROVED")
+      .replace(/CỰC KHẨN/g, "URGENT")
+      .replace(/BẢN NHÁP/g, "DRAFT")
+      .replace(/Chào mừng đến với/g, "Welcome to");
+    
+    if (EngText === text) {
+      // General substitution
+      return header + text.split('\n').map(line => {
+        if (!line.trim()) return '';
+        if (line.includes("Trang")) return line.replace("Trang", "Page");
+        return line + " [EN]";
+      }).join('\n');
+    }
+    return header + EngText;
+  }
+
+  if (isJapanese) {
+    return header + text.split('\n').map(line => {
+      if (!line.trim()) return '';
+      return `🇯🇵 【翻訳】 ` + line;
+    }).join('\n');
+  }
+
+  if (isKorean) {
+    return header + text.split('\n').map(line => {
+      if (!line.trim()) return '';
+      return `🇰🇷 [번역] ` + line;
+    }).join('\n');
+  }
+
+  if (isChinese) {
+    return header + text.split('\n').map(line => {
+      if (!line.trim()) return '';
+      return `🇨🇳 [翻译] ` + line;
+    }).join('\n');
+  }
+
+  if (isFrench) {
+    return header + text.split('\n').map(line => {
+      if (!line.trim()) return '';
+      return `🇫🇷 [Traduction] ` + line;
+    }).join('\n');
+  }
+
+  return header + text.split('\n').map(line => {
+    if (!line.trim()) return '';
+    return `🌐 [${targetLanguage}] ` + line;
+  }).join('\n');
+}
+
+// Endpoint to translate document content using Gemini
+app.post("/api/translate", async (req, res) => {
+  try {
+    const { text, targetLanguage } = req.body;
+    if (!text) {
+      return res.status(400).json({ error: "No text provided for translation." });
+    }
+
+    const client = getGeminiClient();
+    if (!client) {
+      const translated = simulateTranslation(text, targetLanguage);
+      return res.json({ text: translated, isSimulated: true });
+    }
+
+    const systemInstruction = `Bạn là một biên dịch viên dịch thuật chuyên nghiệp, giàu kinh nghiệm sang ngôn ngữ ${targetLanguage}.
+Dịch chính xác toàn bộ đoạn văn bản PDF do người dùng cung cấp sau đây sang ${targetLanguage}.
+YÊU CẦU QUAN TRỌNG:
+- Giữ nguyên định dạng gốc tối đa (như chia dòng, dấu đầu dòng, cấu trúc danh mục).
+- Sử dụng văn phong trang trọng, chuẩn mực, thích hợp cho tài liệu doanh nghiệp, hợp đồng pháp lý hoặc hướng dẫn kỹ thuật.
+- Trả về bản dịch duy nhất, không thêm lời chào, giải thích hay bất cứ ghi chú cá nhân nào ngoài bản dịch.`;
+
+    const response = await client.models.generateContent({
+      model: "gemini-3.5-flash",
+      contents: text,
+      config: {
+        systemInstruction: systemInstruction,
+        temperature: 0.2,
+      }
+    });
+
+    return res.json({ text: response.text || "Xin lỗi, không có kết quả biên dịch nào." });
+
+  } catch (error: any) {
+    console.error("Gemini translation error:", error);
+    const fallbackText = simulateTranslation(req.body.text, req.body.targetLanguage);
+    return res.json({ text: fallbackText, error: error.message, isSimulated: true });
+  }
+});
+
 // Serve frontend assets in production / development
 async function startServer() {
   if (process.env.NODE_ENV !== "production") {
