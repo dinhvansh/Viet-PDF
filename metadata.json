@@ -1,0 +1,8 @@
+{
+  "name": "Việt PDF",
+  "description": "Phiên bản thiết kế Windows (Desktop) chuyên nghiệp của Foxit Reader với thanh công cụ Ribbon, quản lý tab mạnh mẽ, hỗ trợ chú thích, vẽ, chữ ký điện tử và Trợ lý AI tích hợp.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
